@@ -1,0 +1,428 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help me walk to Santiago</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#EEF3F2;
+    --paper:#F9FBFA;
+    --ink:#10282C;
+    --muted:#4F6568;
+    --line:#10282C;
+    --soft:#D3E0DF;
+    --arrow:#F5C400;
+    --on-arrow:#10282C;
+    --sea:#1D6A76;
+    --display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0D1D20;
+      --paper:#12272B;
+      --ink:#E7EFEE;
+      --muted:#9DB3B5;
+      --line:#E7EFEE;
+      --soft:#1D353A;
+      --sea:#5CC0CE;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{animation:none!important;transition:none!important} }
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.5}
+  :focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+
+  /* Hero */
+  .hero{max-width:1200px;margin:0 auto;padding:2.5rem 1.25rem 2rem}
+  .hero h1{font-family:var(--display);font-size:clamp(2.2rem,5.5vw,4rem);line-height:1.02;margin:0 0 1rem;letter-spacing:-.01em}
+  .hero p{margin:0 0 .75rem;max-width:62ch;font-size:1.05rem}
+
+  /* Layout */
+  .wrap{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 2rem;padding:0 1.25rem 4rem;align-items:start}
+  #map{order:2;position:sticky;top:0;height:100vh;border-left:2px solid var(--line);border-right:2px solid var(--line);background:var(--soft)}
+  #stops{order:1}
+
+  /* Stops */
+  .stop{border-top:2px solid var(--line);padding:1.25rem 0 1.5rem;scroll-margin-top:1rem}
+  .stop.active{background:linear-gradient(90deg,var(--arrow) 0 6px,transparent 6px);padding-left:1rem}
+  .stop-name{all:unset;cursor:pointer;font-family:var(--display);font-size:1.6rem;font-weight:700;line-height:1.1}
+  .stop-name:hover{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--arrow)}
+  .stop-name:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+  .when{margin:.25rem 0 .75rem;color:var(--muted);font-size:.9rem}
+  .stop p.blurb{margin:0 0 .9rem;max-width:56ch}
+  .stop img{display:block;width:100%;max-height:260px;object-fit:cover;margin:0 0 .9rem;border:2px solid var(--line)}
+
+  .gifts{list-style:none;margin:0;padding:0}
+  .gift{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.65rem 0;border-top:1px dashed var(--muted)}
+  .g-label{display:block;font-weight:600}
+  .g-note{display:block;color:var(--muted);font-size:.85rem}
+  button.give{flex:none;font:inherit;font-weight:700;cursor:pointer;background:var(--arrow);color:var(--on-arrow);border:2px solid var(--line);border-radius:4px;padding:.45rem .9rem;min-height:44px}
+  button.give:hover{filter:brightness(1.06);transform:translateY(-1px)}
+  .gift.is-claimed .g-label{color:var(--muted)}
+
+  /* The stamp */
+  .stamp{flex:none;display:grid;place-items:center;text-align:center;width:92px;height:92px;border-radius:50%;border:3px double var(--sea);color:var(--sea);transform:rotate(-9deg);padding:.4rem;line-height:1.1}
+  .stamp small{font-size:.62rem;letter-spacing:.04em}
+  .stamp b{font-family:var(--display);font-size:.95rem;word-break:break-word}
+  .stamp.pop{animation:stamp .45s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes stamp{from{transform:rotate(-9deg) scale(1.9);opacity:0}to{transform:rotate(-9deg) scale(1);opacity:1}}
+
+  /* Map pins */
+  .pin-wrap{background:none;border:0}
+  .pin{display:block;width:22px;height:22px;border-radius:50%;background:var(--arrow);border:3px solid #10282C;box-shadow:0 0 0 2px #fff;transition:transform .15s}
+  .pin.done{background:#1D6A76}
+  .pin.active{transform:scale(1.35)}
+  .leaflet-container{font-family:var(--body)}
+  .map-label{background:none;border:0;text-align:center;font-family:var(--display);font-style:italic;font-size:.9rem;color:var(--muted);letter-spacing:.06em;pointer-events:none}
+
+  /* Dialog */
+  dialog{border:2px solid var(--line);background:var(--paper);color:var(--ink);width:calc(100% - 2rem);max-width:430px;padding:1.5rem;border-radius:4px}
+  dialog::backdrop{background:rgba(8,20,22,.6)}
+  dialog h2{font-family:var(--display);font-size:1.5rem;line-height:1.15;margin:0 0 .25rem}
+  dialog .sub{margin:0 0 1rem;color:var(--muted);font-size:.9rem}
+  dialog label{display:block;font-weight:600;margin:.75rem 0 .25rem}
+  dialog input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:4px;padding:.6rem}
+  .actions{display:grid;gap:.6rem;margin-top:1.25rem}
+  a.venmo,button.done,button.close{font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;border-radius:4px;padding:.7rem 1rem;border:2px solid var(--line);min-height:44px;display:block}
+  a.venmo{background:var(--arrow);color:var(--on-arrow)}
+  a.venmo[aria-disabled="true"]{opacity:.45;pointer-events:none}
+  button.done{background:var(--paper);color:var(--ink)}
+  button.done:disabled{opacity:.45;cursor:not-allowed}
+  button.close{all:unset;cursor:pointer;text-align:center;color:var(--muted);padding:.5rem;text-decoration:underline}
+  .fine{font-size:.8rem;color:var(--muted);margin:.9rem 0 0}
+
+  #toast{position:fixed;left:50%;bottom:1.25rem;transform:translate(-50%,150%);background:var(--ink);color:var(--bg);padding:.7rem 1.1rem;border-radius:4px;font-weight:600;transition:transform .3s;z-index:2000;max-width:90vw}
+  #toast.show{transform:translate(-50%,0)}
+
+  footer{max-width:1200px;margin:0 auto;padding:0 1.25rem 3rem;color:var(--muted);font-size:.85rem}
+
+  /* Mobile: map pinned on top, list scrolls beneath */
+  @media (max-width:820px){
+    .hero{padding-top:1.5rem}
+    .wrap{grid-template-columns:1fr;padding:0 1.25rem 4rem}
+    #map{order:0;top:0;height:38vh;z-index:5;border:0;border-bottom:2px solid var(--line);margin:0 -1.25rem}
+    .stop{scroll-margin-top:42vh}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1 id="page-title"></h1>
+  <div id="intro"></div>
+</header>
+
+<main class="wrap">
+  <div id="map" role="region" aria-label="Map of my route from Porto to Santiago"></div>
+  <div id="stops"></div>
+</main>
+
+<footer id="footer"></footer>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <h2 id="dlg-title"></h2>
+  <p class="sub" id="dlg-sub"></p>
+  <div id="amt-row" hidden>
+    <label for="amt">Amount (USD)</label>
+    <input id="amt" type="number" min="1" step="1" inputmode="decimal" placeholder="25">
+  </div>
+  <label for="who">Your name, for the stamp</label>
+  <input id="who" type="text" maxlength="24" autocomplete="name" placeholder="Aunt Sue">
+  <div class="actions">
+    <a class="venmo" id="venmo-link" href="#" target="_blank" rel="noopener" aria-disabled="true">Pay on Venmo</a>
+    <button class="done" id="done-btn" disabled>I've paid, stamp my gift</button>
+    <button class="close" id="close-btn">Cancel</button>
+  </div>
+  <p class="fine">Venmo opens in a new tab with the amount and a note already filled in. Please send it as a payment to a friend rather than for goods and services.</p>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ============================================================
+   EDIT THIS PART
+   ============================================================ */
+const CONFIG = {
+  venmo: "alexjlohse",   // no @ sign
+
+  // All the words at the top and bottom of the page. Change anything between the quotes.
+  // Each line in `intro` becomes its own paragraph. {name} in `thanks` is replaced by the giver's name.
+  text: {
+    title: "Help me walk to Santiago",
+    intro: [
+      "My birthday is May 15, and instead of gifts I'm going on an adventure: I'm walking to Santiago de Compostela, a city in the northwest corner of Spain.",
+      "People have been walking there for over a thousand years. It's called the Camino de Santiago, or the Way of St. James, and it's a web of old pilgrim paths across Europe that all end at the same cathedral. I'm taking the coastal route, starting in Porto, Portugal, and following the Atlantic shoreline north. That's 254 km (158 miles) over ten days of walking, between May 29 and June 12.",
+      "Walkers carry a little stamp book called a pilgrim passport and collect a stamp in every town, church, café, and hostel they pass. Yellow arrows painted on walls, trees, and sidewalks point the way, and everyone sleeps in simple, friendly hostels called albergues, swapping stories with strangers from around the world.",
+      "This page is just for friends and family who've asked how they can celebrate with me. There's no goal and no obligation, and I'm happy just to have you cheering me on. If you'd like to give something, tap a stop on the map and pick a bed, a meal, or a treat. You'll pay through Venmo, your name goes on a stamp right here on the page, and I'll send you a photo from the place you chose."
+    ],
+    footer: "Payments go straight to my Venmo. I add stamps by hand once I see a gift come through, so there may be a short delay.",
+    thanks: "Thank you, {name}! I'll send you a photo from the trail."
+  },
+
+  // When a payment comes through on Venmo, add the gift id and the giver's name here,
+  // then re-upload the file. Example: "vila-bed": "Aunt Sue",
+  claimed: {
+    // "vila-bed": "Aunt Sue",
+  }
+};
+
+/* Each stop: ll = [lat, lng]. Add a photo by pasting an image URL (or a file in the same folder)
+   into `photo`. Gift ids must be unique. Edit amounts to match what you actually book. */
+const STOPS = [
+  { id:"flights", title:"Getting there", noMap:true, when:"May 29 and June 12",
+    blurb:"I'm flying from Chicago to Porto, Portugal, and home again from Santiago. Flights are the biggest cost of the trip, so any amount helps, and no amount is too small.",
+    photo:"",
+    gifts:[
+      { id:"fly-any", label:"Chip in toward the flights", custom:true }
+    ]},
+
+  { id:"porto", title:"Porto, Portugal", ll:[41.1432,-8.6111], when:"May 29 to 30, arriving at 8:15am",
+    blurb:"This is where the walk begins: a hilly riverside city famous for port wine and blue-and-white tiled buildings. I land after an overnight flight, drop my bag, and head to the cathedral to buy my pilgrim passport and get my very first stamp.",
+    photo:"",
+    gifts:[
+      { id:"porto-bed",   label:"My first night in Porto", note:"A comfy bed after a night on a plane", amount:70 },
+      { id:"porto-stamp", label:"A gold stamp for my pilgrim passport", note:"A small donation at the cathedral gift shop", amount:10 },
+      { id:"porto-nata",  label:"A pastel de nata and a coffee", note:"Portugal's famous custard tart, my first taste", amount:5 }
+    ]},
+
+  { id:"vila", title:"Vila do Conde", ll:[41.3517,-8.7437], when:"May 31, 28 km (17 miles)",
+    blurb:"Day one on the road. I walk out of Porto and up the coast to a fishing town with a long history of shipbuilding and lace-making. It's my longest day so far, about six hours on foot.",
+    photo:"",
+    gifts:[ { id:"vila-bed", label:"A bed at the Pousada de Juventude", note:"A cheerful youth hostel for tired feet", amount:35 } ]},
+
+  { id:"esposende", title:"Esposende", ll:[41.5322,-8.7819], when:"June 1, 24 km (15 miles)",
+    blurb:"A seaside town where the river meets the Atlantic. Just before I get there I pass the Igreja do Senhor Bom Jesus de Fão, a church that pilgrims have stopped at for centuries.",
+    photo:"",
+    gifts:[ { id:"esposende-bed", label:"A night at Esposende Guesthouse", note:"A cozy guesthouse by the sea", amount:60 } ]},
+
+  { id:"viana", title:"Viana do Castelo", ll:[41.6918,-8.8344], when:"June 2, 25 km (16 miles)",
+    blurb:"A long day with plenty of café stops, ending in a pretty coastal city. It still has a centuries-old hospice where pilgrims used to rest, and I'm staying in an albergue, a hostel made for walkers like me.",
+    photo:"",
+    gifts:[ { id:"viana-bed", label:"A bed at Albergue Santa Luzia", note:"A pilgrim hostel, where walkers swap stories and stamps", amount:35 } ]},
+
+  { id:"caminha", title:"Caminha", ll:[41.8742,-8.8440], when:"June 3, 27 km (17 miles)",
+    blurb:"The last town in Portugal. On the way I'm having a picnic lunch on swing benches right on the trail, and taking a detour along the coastal path to say hello to the goats that live there.",
+    photo:"",
+    gifts:[
+      { id:"caminha-bed",   label:"A bed at Bom Caminha", note:"My last night in Portugal", amount:30 },
+      { id:"caminha-lunch", label:"A packed lunch for the swing benches", note:"Trail picnic with a view", amount:12 }
+    ]},
+
+  { id:"baiona", title:"Baiona, Spain", ll:[42.1187,-8.8497], when:"June 4 to 5, 28 km (17 miles) plus a rest day",
+    blurb:"In the morning a little ferry carries me across the river from Portugal into Spain, and then I walk to a seaside town in the region of Galicia. I've planned a full rest day here, because by now my feet will have earned one.",
+    photo:"",
+    gifts:[
+      { id:"baiona-1", label:"Night one at Hotel EntreRobles", note:"Arriving in Spain!", amount:87.5 },
+      { id:"baiona-2", label:"Night two, the rest day", note:"A whole day of doing nothing by the sea", amount:87.5 }
+    ]},
+
+  { id:"vigo", title:"Vigo", ll:[42.2406,-8.7207], when:"June 6, 24 km (15 miles)",
+    blurb:"Galicia's big port city. I'm skipping the busy coastal path and taking a quieter inland detour, and I'm ending the day at a bocatería, which is a Spanish sandwich shop.",
+    photo:"",
+    gifts:[
+      { id:"vigo-bed",    label:"A bed at Hostal Solpor", note:"A simple, friendly hostal", amount:35 },
+      { id:"vigo-dinner", label:"Dinner at Bocatería L'squina", note:"A big sandwich after a big walk", amount:15 }
+    ]},
+
+  { id:"pontevedra", title:"Pontevedra", ll:[42.4310,-8.6444], when:"June 7, 32 km (20 miles)",
+    blurb:"The longest day of the whole walk, ending in one of Spain's loveliest old towns, where cars are mostly kept out of the center so you can wander in peace.",
+    photo:"",
+    gifts:[ { id:"ponte-bed", label:"A bed at Bulezen Urban Hostels", note:"My reward for the longest day", amount:35 } ]},
+
+  { id:"caldas", title:"Caldas de Reis", ll:[42.6048,-8.6430], when:"June 8, 23 km (14 miles)",
+    blurb:"A short, scenic day with a detour to see a waterfall. The town is named for its natural hot springs, which is exactly where tired walkers want to end up.",
+    photo:"",
+    gifts:[
+      { id:"caldas-bed",  label:"A bed at Albergue Vintecatro", note:"A pilgrim hostel in a hot-springs town", amount:22 },
+      { id:"caldas-beer", label:"A very cold drink after the hot springs", note:"Cheers to day eight", amount:6 }
+    ]},
+
+  { id:"padron", title:"Padrón", ll:[42.7378,-8.6603], when:"June 9, 28 km (17 miles)",
+    blurb:"Legend says the boat carrying St. James, the saint this whole walk is named for, landed here. The town is also known for its little green peppers, and the old saying is that some are mild and some are hot.",
+    photo:"",
+    gifts:[
+      { id:"padron-bed",     label:"A bed at Camiño da Vieira", note:"The last night before Santiago", amount:35 },
+      { id:"padron-peppers", label:"A plate of pimientos de Padrón", note:"Fried green peppers, a game of chance", amount:10 }
+    ]},
+
+  { id:"santiago", title:"Santiago de Compostela", ll:[42.8806,-8.5446], when:"June 10 to 12, final 15 km (9 miles)",
+    blurb:"The finish line. I walk the last stretch into the city and arrive at the cathedral that pilgrims have been heading for since the Middle Ages. Then I get a full day to rest and explore, and I fly home early on June 12.",
+    photo:"",
+    gifts:[
+      { id:"sant-1",    label:"Night one at Hotel Horreo", note:"Arriving at the finish line", amount:113 },
+      { id:"sant-2",    label:"Night two at Hotel Horreo", note:"A day to rest and celebrate", amount:113 },
+      { id:"sant-meal", label:"A pilgrim's celebration dinner", note:"A proper meal to toast the walk", amount:25 }
+    ]}
+];
+/* ============================================================
+   END OF THE PART YOU EDIT
+   ============================================================ */
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const claimed = Object.assign({}, CONFIG.claimed);
+const giftIndex = {};
+STOPS.forEach(s => s.gifts.forEach(g => giftIndex[g.id] = { g, s }));
+let activeId = null, lastStamped = null, current = null;
+
+/* ---------- Map ---------- */
+const mapStops = STOPS.filter(s => !s.noMap);
+const map = L.map('map', { zoomControl:true, scrollWheelZoom:false });
+map.setView([42.0,-8.7], 8);   // give the map a view first, so the layers below can draw
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+const SEA = dark ? '#16343A' : '#BCD9E0';
+const LAND = dark ? '#24393B' : '#EEF0E6';
+const EDGE = dark ? '#5E8087' : '#7E9AA3';
+$('#map').style.background = SEA;
+
+/* Built-in coastline, so the map always has a background even if online map tiles are blocked */
+const LAND_DATA = {"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-8.753,40.6408],[-8.7504,40.6439],[-8.7446,40.6469],[-8.7446,40.619],[-8.7247,40.6445],[-8.7103,40.6535],[-8.6962,40.6469],[-8.69,40.6469],[-8.69,40.6531],[-8.6964,40.6613],[-8.6988,40.668],[-8.6962,40.6737],[-8.6864,40.6779],[-8.6808,40.675],[-8.6769,40.6697],[-8.672,40.6668],[-8.6621,40.6699],[-8.6536,40.6772],[-8.6416,40.6942],[-8.6575,40.7014],[-8.6663,40.7132],[-8.6636,40.7241],[-8.6449,40.7289],[-8.6218,40.7307],[-8.6039,40.7358],[-8.5884,40.7442],[-8.5727,40.7556],[-8.5895,40.7547],[-8.6147,40.7449],[-8.6399,40.7401],[-8.6454,40.7397],[-8.6684,40.7475],[-8.6757,40.7556],[-8.6837,40.7831],[-8.6456,40.8237],[-8.6553,40.8449],[-8.657,40.8286],[-8.6632,40.8149],[-8.6705,40.8112],[-8.6757,40.8244],[-8.6898,40.8041],[-8.7006,40.778],[-8.7074,40.7503],[-8.7098,40.7252],[-8.7143,40.7091],[-8.7251,40.686],[-8.7384,40.6645],[-8.7508,40.6531],[-8.6551,40.9938],[-8.6553,41.0305],[-8.6671,41.0976],[-8.6661,41.1328],[-8.6483,41.1466],[-8.6483,41.1528],[-8.6858,41.1595],[-8.7052,41.1869],[-8.7184,41.2215],[-8.7372,41.2497],[-8.7323,41.2629],[-8.7346,41.2741],[-8.7446,41.2974],[-8.7445,41.3281],[-8.7491,41.3378],[-8.7561,41.3405],[-8.764,41.3613],[-8.7781,41.3793],[-8.7838,41.3939],[-8.7856,41.4349],[-8.7748,41.4683],[-8.7865,41.4911],[-8.7883,41.5118],[-8.7927,41.5258],[-8.7954,41.5426],[-8.8083,41.5729],[-8.8129,41.5954],[-8.8195,41.6119],[-8.8204,41.6301],[-8.8286,41.6482],[-8.8305,41.6716],[-8.8271,41.6828],[-8.8047,41.6893],[-8.7433,41.697],[-8.7259,41.7031],[-8.71,41.7119],[-8.6962,41.722],[-8.8069,41.697],[-8.83,41.6946],[-8.8429,41.6958],[-8.8611,41.7044],[-8.8803,41.7369],[-8.8803,41.7655],[-8.872,41.8106],[-8.8789,41.839],[-8.8747,41.8496],[-8.8675,41.8591],[-8.7966,41.9033],[-8.7628,41.932],[-8.7508,41.969],[-8.762,41.9526],[-8.7771,41.9372],[-8.7954,41.9257],[-8.816,41.9212],[-8.8328,41.914],[-8.8488,41.8995],[-8.8647,41.8889],[-8.8813,41.8933],[-8.8787,41.9071],[-8.8986,42.1018],[-8.8955,42.1191],[-8.8846,42.126],[-8.845,42.1266],[-8.8265,42.1305],[-8.8191,42.1397],[-8.8237,42.1476],[-8.8428,42.1544],[-8.847,42.1608],[-8.842,42.1643],[-8.816,42.1745],[-8.8135,42.1787],[-8.811,42.1881],[-8.8058,42.1975],[-8.7906,42.2045],[-8.772,42.2222],[-8.7196,42.2523],[-8.7019,42.2585],[-8.6699,42.2809],[-8.652,42.2863],[-8.6317,42.2968],[-8.6252,42.3019],[-8.6217,42.3102],[-8.6217,42.3408],[-8.6227,42.3475],[-8.6265,42.3483],[-8.6348,42.3464],[-8.6499,42.3356],[-8.6608,42.3168],[-8.6748,42.299],[-8.6996,42.2912],[-8.7198,42.2876],[-8.7739,42.269],[-8.785,42.2601],[-8.7958,42.2582],[-8.8483,42.261],[-8.8675,42.2564],[-8.8636,42.269],[-8.8534,42.2911],[-8.8533,42.3048],[-8.847,42.3048],[-8.833,42.2891],[-8.8272,42.2967],[-8.8265,42.329],[-8.8307,42.3416],[-8.8273,42.3441],[-8.8129,42.3464],[-8.7769,42.3402],[-8.772,42.3427],[-8.7646,42.3557],[-8.7269,42.3887],[-8.7098,42.4004],[-8.6769,42.4164],[-8.6625,42.4269],[-8.6553,42.4414],[-8.6644,42.438],[-8.6725,42.4384],[-8.6825,42.4414],[-8.6945,42.4396],[-8.7188,42.428],[-8.7436,42.4132],[-8.7576,42.4072],[-8.7794,42.4029],[-8.811,42.4007],[-8.8436,42.4037],[-8.8675,42.4147],[-8.8757,42.426],[-8.8802,42.445],[-8.888,42.4556],[-8.9009,42.461],[-8.9355,42.4654],[-8.9426,42.4693],[-8.935,42.4791],[-8.9167,42.4876],[-8.896,42.4939],[-8.8813,42.4966],[-8.869,42.4934],[-8.8608,42.485],[-8.8612,42.4756],[-8.8743,42.4693],[-8.8655,42.465],[-8.8516,42.4608],[-8.837,42.4589],[-8.8265,42.4619],[-8.8225,42.4724],[-8.8252,42.4841],[-8.8251,42.4949],[-8.8129,42.5028],[-8.8252,42.5374],[-8.8265,42.5546],[-8.823,42.5695],[-8.8138,42.5814],[-8.8016,42.5893],[-8.7884,42.5922],[-8.7755,42.6047],[-8.7388,42.6661],[-8.7309,42.6884],[-8.7372,42.6884],[-8.744,42.6724],[-8.7539,42.6569],[-8.7673,42.6452],[-8.785,42.6406],[-8.8038,42.6459],[-8.816,42.6585],[-8.8262,42.6741],[-8.8395,42.6824],[-8.8546,42.6616],[-8.857,42.6491],[-8.847,42.6406],[-8.8688,42.6175],[-8.8805,42.6118],[-8.8948,42.6201],[-8.8895,42.6306],[-8.9034,42.6255],[-8.9364,42.6064],[-8.9222,42.5937],[-8.934,42.5868],[-8.9699,42.5792],[-8.9808,42.5512],[-8.9892,42.5489],[-9.0115,42.5307],[-9.0264,42.5431],[-9.0286,42.5615],[-9.0334,42.5781],[-9.0558,42.5854],[-9.0709,42.5961],[-9.0657,42.6203],[-9.0514,42.6459],[-9.0388,42.6611],[-9.0395,42.673],[-9.0363,42.6879],[-9.0301,42.7077],[-9.0188,42.7198],[-9.014,42.7268],[-9.0063,42.7338],[-8.9945,42.737],[-8.992,42.7391],[-8.9631,42.7513],[-8.9374,42.7778],[-8.9222,42.7881],[-8.8983,42.7923],[-8.8913,42.7993],[-8.8849,42.815],[-8.8877,42.8311],[-8.9084,42.8395],[-8.9126,42.8166],[-8.9281,42.8025],[-8.951,42.7951],[-8.9774,42.7923],[-9.0282,42.7979],[-9.0489,42.7947],[-9.0456,42.778],[-9.0687,42.7597],[-9.0813,42.7548],[-9.1003,42.7575],[-9.1134,42.7661],[-9.1201,42.779],[-9.1255,42.795],[-9.135,42.8128],[-9.1225,42.8126],[-9.1132,42.8164],[-9.1062,42.8233],[-9.1003,42.8333],[-9.1084,42.8448],[-9.1222,42.8518],[-9.1412,42.8574],[-9.1423,42.8653],[-9.1487,42.8845],[-9.1466,42.8884],[-9.1375,42.8961],[-9.135,42.9022],[-9.1337,42.9112],[-9.1345,42.9175],[-9.1414,42.9214],[-9.1586,42.9226],[-9.1679,42.9268],[-9.1835,42.9453],[-9.1959,42.9493],[-9.1959,42.9431],[-9.19,42.9324],[-9.1958,42.9266],[-9.2052,42.9248],[-9.2101,42.9257],[-9.2143,42.939],[-9.2242,42.9402],[-9.2356,42.9349],[-9.2443,42.9288],[-9.2517,42.9202],[-9.2617,42.9002],[-9.2684,42.8913],[-9.2731,42.8933],[-9.2829,42.9166],[-9.292,42.9226],[-9.292,42.9288],[-9.2854,42.9383],[-9.2648,42.9803],[-9.2618,42.9945],[-9.251,43.0168],[-9.2573,43.0233],[-9.2721,43.0313],[-9.2795,43.055],[-9.2711,43.0605],[-9.2579,43.0609],[-9.2511,43.0698],[-9.2457,43.088],[-9.234,43.0965],[-9.2223,43.1027],[-9.2176,43.1144],[-9.203,43.105],[-9.1898,43.1023],[-9.1768,43.1056],[-9.1623,43.1144],[-9.1569,43.1197],[-9.1503,43.1296],[-9.1412,43.1349],[-9.1258,43.1396],[-9.1077,43.1411],[-9.1077,43.1485],[-9.1247,43.1425],[-9.1471,43.1387],[-9.1633,43.1398],[-9.1623,43.1485],[-9.1942,43.1365],[-9.2084,43.1379],[-9.2176,43.1553],[-9.1701,43.1887],[-9.1379,43.2015],[-9.1004,43.1895],[-9.0832,43.1898],[-9.0652,43.1923],[-9.0524,43.1964],[-9.0398,43.2045],[-9.027,43.2101],[-9.0168,43.2239],[-9.0115,43.2388],[-9.0041,43.2388],[-8.9857,43.2269],[-8.959,43.2275],[-8.9325,43.2353],[-8.9153,43.245],[-8.9364,43.2441],[-8.9482,43.2499],[-8.9631,43.2723],[-8.9675,43.272],[-8.9798,43.2769],[-8.988,43.283],[-8.9808,43.286],[-8.9709,43.2866],[-8.9305,43.2998],[-8.888,43.3207],[-8.8566,43.3269],[-8.8491,43.3341],[-8.8412,43.3389],[-8.83,43.3412],[-8.817,43.3358],[-8.7856,43.3124],[-8.7685,43.3071],[-8.7505,43.3049],[-8.7117,43.2956],[-8.6931,43.2934],[-8.6654,43.3012],[-8.63,43.3159],[-8.5925,43.3242],[-8.5584,43.3132],[-8.506,43.3315],[-8.4975,43.3378],[-8.4943,43.3466],[-8.4861,43.3543],[-8.476,43.3597],[-8.4557,43.3633],[-8.4514,43.3674],[-8.449,43.372],[-8.443,43.3753],[-8.3883,43.3859],[-8.3847,43.3727],[-8.3757,43.363],[-8.3536,43.3486],[-8.3408,43.3599],[-8.3373,43.369],[-8.3399,43.3927],[-8.3347,43.4],[-8.3039,43.4],[-8.2816,43.3896],[-8.2672,43.3859],[-8.2608,43.377],[-8.2571,43.3657],[-8.2506,43.3549],[-8.2275,43.3381],[-8.2173,43.3283],[-8.2102,43.3132],[-8.2025,43.3293],[-8.203,43.3447],[-8.2102,43.3753],[-8.2096,43.3907],[-8.2044,43.4],[-7.6,43.4],[-7.6,40.6],[-8.762,40.6],[-8.753,40.6408]]]}}]};
+const BORDER_DATA = {"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"LineString","coordinates":[[-8.1913,42.0621],[-8.204,42.0696],[-8.2074,42.0858],[-8.2043,42.1288],[-8.2134,42.144],[-8.2224,42.1536]]}},{"type":"Feature","properties":{},"geometry":{"type":"LineString","coordinates":[[-7.6,41.8251],[-7.6061,41.8255],[-7.6222,41.8323],[-7.6228,41.8417],[-7.6074,41.8732],[-7.6612,41.8749],[-7.6787,41.8813],[-7.7064,41.8963],[-7.722,41.8993],[-7.7501,41.8884],[-7.8122,41.8771],[-7.8392,41.8784],[-7.8497,41.8758],[-7.8579,41.8638],[-7.8648,41.8579],[-7.8966,41.8579],[-7.9034,41.8868],[-7.9061,41.9139],[-7.9258,41.9082],[-7.9354,41.88],[-7.9448,41.867],[-7.9634,41.8666],[-7.9794,41.8686],[-7.9936,41.8637],[-8.0059,41.854],[-8.0157,41.8419],[-8.0486,41.8164],[-8.0935,41.8067],[-8.1796,41.8107],[-8.1754,41.8366],[-8.177,41.8499],[-8.1846,41.8577],[-8.2204,41.8682],[-8.2317,41.886],[-8.2302,41.9047],[-8.2207,41.9227],[-8.1821,41.9654],[-8.153,41.9868],[-8.1239,42.0009],[-8.108,42.0109],[-8.0974,42.0235],[-8.0951,42.0409],[-8.1032,42.0558],[-8.1184,42.0669],[-8.1376,42.0729],[-8.1584,42.0714],[-8.1762,42.0653],[-8.1913,42.0621],[-8.204,42.0696],[-8.2074,42.0858],[-8.2043,42.1288],[-8.2134,42.144],[-8.2224,42.1536],[-8.2523,42.1376],[-8.2707,42.132],[-8.2954,42.1301],[-8.3043,42.1258],[-8.33,42.1084],[-8.3467,42.1017],[-8.5012,42.0831],[-8.52,42.0777],[-8.5544,42.0601],[-8.5728,42.0544],[-8.6094,42.0537],[-8.6269,42.051],[-8.6439,42.0415],[-8.6526,42.0314],[-8.6632,42.0099],[-8.6708,41.9998],[-8.6913,41.9896],[-8.717,41.9838],[-8.7396,41.9751],[-8.7508,41.969]]}}]};
+L.geoJSON(LAND_DATA, { style:{ fillColor:LAND, fillOpacity:1, color:EDGE, weight:1 }, interactive:false }).addTo(map);
+L.geoJSON(BORDER_DATA, { style:{ color:EDGE, weight:1.5, dashArray:'4 4' }, interactive:false }).addTo(map);
+[ ['Atlantic Ocean',[42.0,-9.35]], ['Portugal',[41.55,-8.3]], ['Spain',[42.5,-8.2]] ].forEach(([t,ll]) =>
+  L.marker(ll, { interactive:false, keyboard:false, icon:L.divIcon({ className:'map-label', html:t, iconSize:[140,20], iconAnchor:[70,10] }) }).addTo(map));
+
+/* Detailed street map on top, when the browser is allowed to load it */
+L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${dark ? 'dark_all' : 'voyager'}/{z}/{x}/{y}{r}.png`, {
+  subdomains:'abcd', maxZoom:19,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+}).addTo(map);
+
+const routeLatLngs = mapStops.map(s => s.ll);
+L.polyline(routeLatLngs, { color:'#F5C400', weight:5, opacity:.95, dashArray:'2 10', lineCap:'round' }).addTo(map);
+map.fitBounds(L.latLngBounds(routeLatLngs), { padding:[40,40] });
+map.setMaxBounds([[41.0,-9.8],[43.1,-7.9]]);
+
+const markers = {};
+mapStops.forEach(s => {
+  const m = L.marker(s.ll, {
+    icon: L.divIcon({ className:'pin-wrap', html:'<span class="pin"></span>', iconSize:[28,28], iconAnchor:[14,14] }),
+    title: s.title, alt: s.title
+  }).addTo(map);
+  m.bindTooltip(s.title, { direction:'right', offset:[12,0] });
+  m.on('click', () => select(s.id, true));
+  markers[s.id] = m;
+});
+setTimeout(() => map.invalidateSize(), 200);
+
+/* ---------- List ---------- */
+function stopHTML(s){
+  const gifts = s.gifts.map(g => {
+    const who = claimed[g.id];
+    const right = who
+      ? `<div class="stamp${lastStamped===g.id?' pop':''}"><small>Claimed by</small><b>${esc(who)}</b></div>`
+      : `<button class="give" data-gift="${g.id}">${g.custom ? 'Any amount' : 'Gift ' + money(g.amount)}</button>`;
+    return `<li class="gift${who?' is-claimed':''}">
+      <div><span class="g-label">${esc(g.label)}</span>${g.note?`<span class="g-note">${esc(g.note)}</span>`:''}</div>
+      ${right}</li>`;
+  }).join('');
+  return `<section class="stop${activeId===s.id?' active':''}" id="stop-${s.id}">
+    <button class="stop-name" data-focus="${s.id}">${esc(s.title)}</button>
+    <p class="when">${esc(s.when)}</p>
+    ${s.photo ? `<img src="${esc(s.photo)}" alt="${esc(s.title)}" loading="lazy">` : ''}
+    <p class="blurb">${esc(s.blurb)}</p>
+    <ul class="gifts">${gifts}</ul>
+  </section>`;
+}
+
+function updateMarkers(){
+  mapStops.forEach(s => {
+    const el = markers[s.id].getElement();
+    if (!el) return;
+    el.querySelector('.pin').classList.toggle('active', activeId === s.id);
+  });
+}
+
+function render(){
+  $('#stops').innerHTML = STOPS.map(stopHTML).join('');
+  updateMarkers();
+}
+
+/* Page text comes from CONFIG.text */
+document.title = CONFIG.text.title;
+$('#page-title').textContent = CONFIG.text.title;
+$('#intro').innerHTML = CONFIG.text.intro.map(p => `<p>${esc(p)}</p>`).join('');
+$('#footer').textContent = CONFIG.text.footer;
+
+function select(id, scroll){
+  activeId = id;
+  const s = STOPS.find(x => x.id === id);
+  if (s && s.ll) map.flyTo(s.ll, Math.max(map.getZoom(), 10), { animate: !reduceMotion });
+  render();
+  if (scroll) document.getElementById('stop-' + id).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block:'start' });
+}
+
+$('#stops').addEventListener('click', e => {
+  const f = e.target.closest('[data-focus]');
+  if (f) return select(f.dataset.focus, false);
+  const b = e.target.closest('[data-gift]');
+  if (b) openGift(b.dataset.gift);
+});
+
+/* ---------- Gift dialog ---------- */
+const dlg = $('#dlg'), who = $('#who'), amt = $('#amt'), link = $('#venmo-link'), doneBtn = $('#done-btn');
+
+function openGift(id){
+  current = giftIndex[id];
+  const { g, s } = current;
+  $('#dlg-title').textContent = g.custom ? 'Chip in toward my flights' : `${g.label}, ${money(g.amount)}`;
+  $('#dlg-sub').textContent = s.title;
+  $('#amt-row').hidden = !g.custom;
+  amt.value = '';
+  who.value = '';
+  refresh();
+  dlg.showModal();
+  (g.custom ? amt : who).focus();
+}
+
+function amountNow(){ return current.g.custom ? (parseFloat(amt.value) || 0) : current.g.amount; }
+
+function refresh(){
+  const name = who.value.trim();
+  const ok = name.length > 0 && amountNow() > 0;
+  const { g, s } = current;
+  const note = g.custom ? `Camino flight fund from ${name}` : `${g.label} (${s.title}) from ${name}`;
+  link.href = ok
+    ? `https://venmo.com/${encodeURIComponent(CONFIG.venmo)}?txn=pay&amount=${amountNow()}&note=${encodeURIComponent(note)}`
+    : '#';
+  link.setAttribute('aria-disabled', String(!ok));
+  doneBtn.disabled = !ok;
+}
+who.addEventListener('input', refresh);
+amt.addEventListener('input', refresh);
+link.addEventListener('click', e => { if (link.getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+$('#close-btn').addEventListener('click', () => dlg.close());
+
+doneBtn.addEventListener('click', () => {
+  const name = who.value.trim();
+  const { g } = current;
+  if (!g.custom) { claimed[g.id] = name; lastStamped = g.id; }
+  dlg.close();
+  render();
+  toast(CONFIG.text.thanks.replace('{name}', name));
+});
+
+let toastTimer;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 4500);
+}
+
+render();
+</script>
+</body>
+</html>
