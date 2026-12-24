@@ -1,10 +1,21 @@
-
+ 
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Help me walk to Santiago</title>
+<title>Alex's 20th Birthday: a walk across Portugal!</title>
+
+<!-- Link preview (what shows up when the link is texted or posted) -->
+<meta name="description" content="I'm walking 254 km along the coast of Portugal and Spain to Santiago de Compostela for my birthday. Come see the route and cheer me on.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Alex's 20th Birthday: a walk across Portugal!">
+<meta property="og:description" content="I'm walking 254 km along the coast of Portugal and Spain to Santiago de Compostela for my birthday. Come see the route and cheer me on.">
+<meta property="og:url" content="https://alex-lohse.github.io/camino-birthday/">
+<meta property="og:image" content="https://alex-lohse.github.io/camino-birthday/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   :root{
@@ -29,7 +40,8 @@
 
   /* Hero */
   .hero{max-width:1200px;margin:0 auto;padding:2.5rem 1.25rem 2rem}
-  .hero h1{font-family:var(--display);font-size:clamp(2.2rem,5.5vw,4rem);line-height:1.02;margin:0 0 1rem;letter-spacing:-.01em}
+  .hero h1{font-family:var(--display);font-size:clamp(1.7rem,3.2vw,2.6rem);line-height:1.1;margin:0 0 1rem;letter-spacing:-.01em}
+  @media (min-width:821px){ .hero h1{white-space:nowrap} }
   .hero p{margin:0 0 .75rem;max-width:90ch;font-size:1.05rem}
 
   /* Layout */
@@ -151,7 +163,7 @@ const CONFIG = {
       "Walkers carry a little stamp book called a pilgrim passport and collect a stamp in every town, church, café, and hostel they pass. Yellow arrows painted on walls, trees, and sidewalks point the way, and everyone sleeps in simple, friendly hostels called albergues, swapping stories with strangers from around the world.",
       "This page is just for friends and family who've asked how they can celebrate with me. There's no goal and no obligation, and I'm happy just to have you cheering me on. If you'd like to give something, tap a stop on the map and pick a bed, a meal, or a treat. You'll pay through Venmo, your name goes on a stamp right here on the page, and I'll send you a photo from the place you chose."
     ],
-    footer: "Payments go straight to my Venmo. I add stamps by hand once I see a gift come through, so there may be a short delay.",
+    footer: "Payments go straight to my Venmo. Not on Venmo? Just text me and we'll figure something out. I add stamps by hand once I see a gift come through, so there may be a short delay.",
     thanks: "Thank you, {name}! I'll send you a photo from the trail."
   },
 
